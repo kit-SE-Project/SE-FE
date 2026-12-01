@@ -63,3 +63,38 @@ test('API continuous UTC rental normalizes to long-term with an inclusive final 
   }
   assert.equal(normalizeRental({slots:makeSlots('2026-10-08','2026-10-12','MORNING')},[]).band,'MORNING');
 });
+
+test('ended ACTIVE slots do not leave misleading morning or afternoon markers', () => {
+  const now = new Date('2026-12-01T08:26:06Z');
+  const ended = [
+    { startAt: '2026-12-01T05:05:00Z', endAt: '2026-12-01T05:10:00Z', state: 'ACTIVE' },
+    { startAt: '2026-12-01T05:41:00Z', endAt: '2026-12-01T06:15:00Z', state: 'ACTIVE' },
+    { startAt: '2026-12-01T08:14:00Z', endAt: '2026-12-01T08:19:00Z', state: 'ACTIVE' },
+  ];
+  const state = calendarDayState('2026-12-01', 'MORNING', ended, now);
+  assert.equal(state.morning, false);
+  assert.equal(state.afternoon, false);
+  assert.equal(state.disabled, true);
+  const future = makeSlots('2026-12-23', '2026-12-23', 'MORNING');
+  assert.equal(calendarDayState('2026-12-23', 'MORNING', [...ended, ...future], now).morning, true);
+  assert.equal(calendarDayState('2026-12-23', 'MORNING', future, now).disabled, true);
+  assert.equal(calendarDayState('2026-12-23', 'AFTERNOON', future, now).disabled, false);
+});
+
+test('ongoing reservations retain markers until their exact end time', () => {
+  const slot = { startAt: '2026-12-01T08:14:00Z', endAt: '2026-12-01T08:19:00Z', state: 'ACTIVE' };
+  assert.equal(calendarDayState('2026-12-01', 'AFTERNOON', [slot], new Date('2026-12-01T08:18:59Z')).afternoon, true);
+  assert.equal(calendarDayState('2026-12-01', 'AFTERNOON', [slot], new Date(slot.endAt)).afternoon, false);
+  const long = makeSlots('2026-11-30', '2026-12-01', 'LONG_TERM');
+  assert.equal(calendarDayState('2026-12-01', 'LONG_TERM', long, new Date('2026-12-01T08:00:00Z')).longTerm, true);
+  assert.equal(calendarDayState('2026-12-01', 'LONG_TERM', long, new Date(long[0].endAt)).longTerm, false);
+});
+
+test('hiding an ended marker does not release its remaining transition buffer', () => {
+  const slot = { startAt: '2026-12-01T07:00:00+09:00', endAt: '2026-12-01T07:50:00+09:00', blockedEnd: '2026-12-01T08:10:00+09:00', state: 'ACTIVE' };
+  const now = new Date('2026-12-01T07:55:00+09:00');
+  const state = calendarDayState('2026-12-01', 'MORNING', [slot], now);
+  assert.equal(state.morning, false);
+  assert.equal(state.disabled, true);
+  assert.match(validateReservation({ from: '2026-12-01', to: '2026-12-01', band: 'MORNING', purpose: 'buffer check', blockedSlots: [slot], now }), /예약된/);
+});

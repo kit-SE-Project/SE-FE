@@ -65,13 +65,15 @@ function reservationClock(availability = {}, receivedAt = Date.now()) {
 function reservationNow(clock, current = Date.now()) { return new Date(clock.nowAt + Math.max(0,current-clock.receivedAt)); }
 function calendarDayState(day, band, blockedSlots = [], now = new Date(), minimumSwitchSeconds = 0, reservationHorizonAt = null) {
   const liveSlots = blockedSlots.filter(slot => slot.state !== 'CANCELLED');
-  const reserved = b => liveSlots.some(slot => overlaps(makeSlots(day, day, b)[0], { startAt: slot.startAt, endAt: slot.endAt }));
+  // Availability can include ended ACTIVE slots; hide their markers without changing conflict checks.
+  const markedSlots = liveSlots.filter(slot => new Date(slot.endAt) > now);
+  const reserved = b => markedSlots.some(slot => overlaps(makeSlots(day, day, b)[0], { startAt: slot.startAt, endAt: slot.endAt }));
   const fullDay = makeSlots(day, day, 'LONG_TERM')[0];
   const candidate = band === 'CUSTOM' ? fullDay : makeSlots(day, day, band)[0];
   return {
     morning: reserved('MORNING'), afternoon: reserved('AFTERNOON'),
     // Use the actual booked window for markers, rather than padded switch time.
-    longTerm: liveSlots.some(slot => isLongTermSlot(slot) && overlaps(fullDay, { startAt: slot.startAt, endAt: slot.endAt })),
+    longTerm: markedSlots.some(slot => isLongTermSlot(slot) && overlaps(fullDay, { startAt: slot.startAt, endAt: slot.endAt })),
     disabled: band === 'CUSTOM' ? day < seoulDay(now) || day > horizonDay(now, reservationHorizonAt) : day < seoulDay(now) || new Date(candidate.startAt) <= now || new Date(candidate.endAt) > (reservationHorizonAt ? new Date(reservationHorizonAt) : horizonInstant(now)) || liveSlots.some(slot => reservationConflict(candidate, slot, minimumSwitchSeconds)),
   };
 }
