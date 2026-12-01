@@ -5,15 +5,13 @@ import { requestKey } from '../api';
 import ServerEditor from '../components/ServerEditor';
 import CategoryManager from '../components/CategoryManager';
 import AdminSystemLogs from '../components/AdminSystemLogs';
-import AdminImmediateRental from '../components/AdminImmediateRental';
-import RentalProgress from '../components/RentalProgress';
 const { CLOSED, rentalTimeLabel } = require('../domain.cjs');
 const { EMPTY_SELECTION, serverSelection, rentalMemberLabel, canForceReturn, serverOpenRentals, forceReturnTarget } = require('../admin-view.cjs');
 const { reservationState, serverUsageState } = require('../server-presentation.cjs');
 
 function Cell({ children, flex = 1, width, heading = false }) { return <View style={{ ...(width ? { width, flexShrink: 0 } : { flex }), minWidth: 0 }} className={width ? '' : 'pr-3'}>{typeof children === 'string' ? <Text style={Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : undefined} className={heading ? 'text-xs text-muted' : 'text-sm text-muted'}>{children}</Text> : children}</View>; }
 
-export default function AdminScreen({ servers, rentals, categories, api, onCategoriesChanged, onMaintenance, onForce, onSaveServer, onDeleteServer, onDetail, onRefresh }) {
+export default function AdminScreen({ servers, rentals, categories, api, onCategoriesChanged, onMaintenance, onForce, onSaveServer, onDeleteServer }) {
   const { width } = useWindowDimensions();
   const mobile = width < 750;
   const compactServers = width < 1100;
@@ -24,8 +22,6 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
   const [managingCategories, setManagingCategories] = useState(false);
   const [forceSelection, setForceSelection] = useState(null);
   const [forceError, setForceError] = useState('');
-  const [immediateServerId, setImmediateServerId] = useState(null);
-  const [returningId,setReturningId]=useState(null);
   const [deleting,setDeleting] = useState(null);const [deleteReason,setDeleteReason] = useState('');const [deleteError,setDeleteError] = useState('');const [deletingBusy,setDeletingBusy] = useState(false);
   const deletingLock=useRef(false);const deleteAttempt=useRef(null);
 
@@ -66,10 +62,8 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
     if (!target) { setForceError('선택한 대여가 종료되었거나 회수할 수 없습니다. 목록을 다시 확인하세요.'); return; }
     setForceSelection(null); onForce(target);
   };
-  const actions = (s, active) => <View testID={`server-actions-${s.id}`} style={{ width: 280, maxWidth: '100%', minHeight: compactServers ? undefined : 88, alignSelf: 'flex-end' }} className="flex-row flex-wrap content-start justify-end gap-2">
-    <Button className="w-[136px]" icon="bolt" onPress={() => setImmediateServerId(s.id)}>즉시 대여</Button>
+  const actions = (s, active) => <View testID={`server-actions-${s.id}`} style={{ width: 280, maxWidth: '100%', alignSelf: 'flex-end' }} className="flex-row flex-wrap justify-end gap-2">
     {active.some(canForceReturn) && <Button className="w-[136px]" variant="secondary" icon="refresh" onPress={() => openForceSelection(s)}>강제 회수</Button>}
-    {active.some(r=>r.status==='RETURNING') && <Button className="w-[136px]" variant="secondary" onPress={()=>setReturningId(active.find(r=>r.status==='RETURNING').id)}>반납 상태</Button>}
     <Button className="w-[136px]" variant="ghost" icon="tool" onPress={() => onMaintenance(s)}>{s.status === 'MAINTENANCE' ? '점검 해제' : '점검'}</Button>
   </View>;
   const selectButton = s => selection.mode ? <Pressable accessibilityRole="radio" accessibilityLabel={`${s.name} ${selection.mode === 'edit' ? '수정' : '삭제'} 대상으로 선택`} accessibilityState={{ checked: selectedId === s.id }} onPress={() => select(s)} className="min-h-[44px] flex-row items-center gap-2">
@@ -119,12 +113,6 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
     <Heading className="mt-8 mb-4">대여 기록</Heading><Panel><ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}><View style={{ minWidth: mobile ? 850 : 1120, flexGrow: 1 }}><View className="flex-row bg-canvas p-4">{['서버', '사용 기간', 'GPU', '진행 단계', '용도'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>{rentals.map(r => <View key={r.id} className="flex-row items-center border-t border-line p-4"><Cell>{r.serverName}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{r.gpuSnapshot || servers.find(s => s.id === r.serverId)?.gpu || '-'}</Cell><Cell><Badge status={r.status} /></Cell><Cell>{r.purpose}</Cell></View>)}{!rentals.length && <Text className="p-6 text-sm text-muted">대여 기록이 없습니다.</Text>}</View></ScrollView></Panel>
     <AdminSystemLogs api={api} />
     {managingCategories && <CategoryManager api={api} categories={categories} onChanged={onCategoriesChanged} onClose={() => setManagingCategories(false)} />}
-    {returningId!==null && <Dialog title="반납 처리 상태" description={`대여 #${returningId}`} onClose={()=>setReturningId(null)}>
-      <Notice>아래에서 반납 작업이 대기 중인지, 실제로 진행 중인지 확인할 수 있습니다. VM과 남은 항목의 삭제가 확인되어야 반납 완료가 됩니다.</Notice>
-      <View className="mt-4"><RentalProgress rental={rentals.find(r=>r.id===returningId)||{id:returningId,status:'RETURNING'}} api={api} onDetail={onDetail}/></View>
-      <View className="mt-5 items-end"><Button variant="secondary" onPress={()=>setReturningId(null)}>닫기</Button></View>
-    </Dialog>}
-    {immediateServerId !== null && <AdminImmediateRental server={servers.find(s => s.id === immediateServerId) || { id: immediateServerId, name: '선택한 서버', status: 'UNKNOWN' }} rentals={rentals} api={api} onClose={() => setImmediateServerId(null)} onDetail={onDetail} onRefresh={onRefresh} />}
     {editor && <ServerEditor key={editor.key} server={editor.server} hasActiveRental={!!editor.server && rentals.some(r=>r.serverId===editor.server.id&&!CLOSED.includes(r.status))} servers={servers} categories={categories} onClose={closeEditor} onSave={save} />}
     {forceSelection && <Dialog title="강제 회수할 대여 선택" description={forceServer?.name || '선택한 서버'} onClose={()=>setForceSelection(null)}>
       <View accessibilityRole="radiogroup" accessibilityLabel="강제 회수 대상 대여" className="border-b border-line">
