@@ -19,6 +19,12 @@ const reservedScenario = process.argv.includes('--reserved');
 const adminScenario = process.argv.includes('--admin');
 const forceListScenario = process.argv.includes('--force-list');
 const accessScenario = process.argv.includes('--access-check');
+const availabilityScenario = process.argv.includes('--availability');
+const availabilityServers = [
+  { ...serverModel, id: 1, categoryId: 1, displayName: '저성능 서버 · pve01', cpuModel: '1 vCPU (Intel Core i5-11500)', memoryGb: 2, gpuModel: '없음' },
+  { ...serverModel, id: 2, categoryId: 2, displayName: '고성능 서버 · pve06 · GTX 1080 Ti', cpuModel: '2 vCPU (Intel Core i7-7700)', memoryGb: 4, gpuModel: 'NVIDIA GeForce GTX 1080 Ti 11 GB', observedStatus: 'UNKNOWN', reservationAllowed: false },
+  { ...serverModel, id: 3, categoryId: 2, displayName: '고성능 서버 · pve07 · GTX 1080 Ti', cpuModel: '2 vCPU (Intel Core i7-7700)', memoryGb: 4, gpuModel: 'NVIDIA GeForce GTX 1080 Ti 11 GB', observedStatus: 'AVAILABLE' },
+];
 let accessPhase = 'active'; let accessVersion = 1;
 const server = http.createServer(async (request, response) => {
   const origin = request.headers.origin;
@@ -58,8 +64,8 @@ const server = http.createServer(async (request, response) => {
   if (request.method !== 'GET') { send(405, {}); return; }
   if (url.pathname === '/api/v1/me') send(200, { memberId: adminScenario ? 9001 : 1001, role: adminScenario ? 'ADMIN' : 'STUDENT', authorities: [adminScenario ? 'ROLE_ADMIN' : 'ROLE_USER'], rentalEligible: true });
   else if (url.pathname === '/mypage') send(200, { accountId: 1, userId: 1, memberId: adminScenario ? 9001 : 1001, nickname: '시험 사용자', email: 'fixture@example.invalid', roles: [adminScenario ? 'ROLE_ADMIN' : 'ROLE_USER'], rentalEligible: true, mode: 'DEMO' });
-  else if (url.pathname === '/api/v1/servers') send(200, [{ ...serverModel, ...(accessScenario ? { status: accessPhase === 'maintenance' ? 'MAINTENANCE' : 'AVAILABLE', version: accessVersion } : {}) }]);
-  else if (['/api/v1/categories', '/api/v1/admin/categories'].includes(url.pathname)) send(200, [{ id: 1, name: 'UI 시험', version: 0 }]);
+  else if (url.pathname === '/api/v1/servers') send(200, availabilityScenario ? availabilityServers : [{ ...serverModel, ...(accessScenario ? { status: accessPhase === 'maintenance' ? 'MAINTENANCE' : 'AVAILABLE', version: accessVersion } : {}) }]);
+  else if (['/api/v1/categories', '/api/v1/admin/categories'].includes(url.pathname)) send(200, availabilityScenario ? [{ id: 1, name: '저성능', version: 0 }, { id: 2, name: '고성능', version: 0 }] : [{ id: 1, name: 'UI 시험', version: 0 }]);
   else if (url.pathname === '/api/v1/rentals' || url.pathname === '/api/v1/rentals/101' || (adminScenario && url.pathname === '/api/v1/admin/rentals')) {
     if (url.pathname.endsWith('/101')) reads++;
     const value = { ...sample, id: 101, serverId: 1, memberId: 1001, desiredRevision: 1, status: reservedScenario ? 'RESERVED' : 'PROVISIONING', purpose: '작업 모니터 화면 시험',
@@ -69,6 +75,16 @@ const server = http.createServer(async (request, response) => {
         { id: 50, type: 'START', status: 'FAILED', step: 'SSH_CHECK', retryCount: 2, nextRunAt: started, reasonCode: 'SSH_NOT_READY', desiredRevision: 0 },
       ] };
     if (accessScenario) Object.assign(value, { status: ['returning', 'returned'].includes(accessPhase) ? accessPhase.toUpperCase() : 'ACTIVE', version: accessVersion, jobs: [], purpose: '점검과 접속 안내 화면 시험' });
+    if (availabilityScenario) Object.assign(value, {
+      serverId: 2, status: 'RETURNING', desiredRevision: 1, version: 4, purpose: 'GPU 서버 실습',
+      contractStart: '2026-11-25T09:04:00Z', contractEnd: '2026-11-25T09:05:00Z',
+      serverSnapshot: { ...sample.serverSnapshot, displayName: availabilityServers[1].displayName },
+      slots: [{ startAt: '2026-11-25T09:04:00Z', endAt: '2026-11-25T09:05:00Z', state: 'SCHEDULED' }],
+      jobs: [
+        { id: 53, type: 'RETURN', status: 'PENDING', step: 'QUEUED', retryCount: 0, nextRunAt: '2026-11-25T09:05:00Z', reasonCode: null, desiredRevision: 1 },
+        { id: 52, type: 'START', status: 'RUNNING', step: 'DISPATCHING', retryCount: 0, nextRunAt: '2026-11-25T09:04:00Z', reasonCode: null, desiredRevision: 0 },
+      ],
+    });
     const { slots, jobs, ...summary } = value;
     const adminRows = forceListScenario ? [
       { ...summary, id: 101, memberId: 1001, status: 'RESERVED', purpose: '모델 학습 예약', contractStart: '2026-11-02T08:00:00+09:00', contractEnd: '2026-11-04T15:00:00+09:00' },

@@ -17,7 +17,7 @@ const RENTAL_SUMMARY = {
   READY: '접속 준비가 완료되었습니다.',
   ACTIVE: '대여가 진행 중입니다.',
   RETAINED: '다음 이용 시간까지 대기 중입니다.',
-  RETURNING: '반납 및 데이터 정리를 진행하고 있습니다.',
+  RETURNING: '반납 작업 상태를 확인하고 있습니다. 아직 반납 완료가 아닙니다.',
   RETURNED: '반납이 완료되었습니다.',
   CANCELLED: '예약이 취소되었습니다.',
 };
@@ -27,17 +27,36 @@ const RUNNING_SUMMARY = {
   RETURN: '반납 및 데이터 정리를 진행하고 있습니다.', RESET_CREDENTIAL: '접속 비밀번호를 변경하고 있습니다.',
 };
 
-function currentWorkSummary(rental) {
+function returnWorkSummary(rental, now) {
+  const jobs = Array.isArray(rental.jobs) ? rental.jobs : [];
+  const matchesRevision = job => !Number.isSafeInteger(rental.desiredRevision) || job.desiredRevision === rental.desiredRevision;
+  const returns = jobs.filter(job => job.type === 'RETURN' && matchesRevision(job)).sort((a, b) => b.id - a.id);
+  const job = returns.find(item => item.status === 'RUNNING') || returns[0];
+  if (!job) return { text: RENTAL_SUMMARY.RETURNING, running: false };
+  if (job.status === 'FAILED') return { text: '반납 정리 작업이 실패했습니다. 아직 반납 완료가 아닙니다. 장비 연결과 오류를 확인하세요.', running: false, error: true, badgeStatus: 'RETURN_ATTENTION' };
+  const overdue = Number.isFinite(Date.parse(job.nextRunAt)) && now - Date.parse(job.nextRunAt) >= 15 * 60000;
+  // Old-revision work cannot update this rental, but can still hold the server's execution lock.
+  const blocker = jobs.filter(item => item.id !== job.id && item.status === 'RUNNING').sort((a, b) => b.id - a.id)[0];
+  if (job.status === 'PENDING' && (blocker || job.reasonCode === 'SERVER_OPERATION_PENDING')) {
+    const previous = blocker ? `${JOB_TYPE[blocker.type] || '이전 작업'} 작업이 실행 중으로 남아 있어 반납 작업이 대기하고 있습니다.` : '이전 작업의 결과를 확인하며 반납 복구를 기다리고 있습니다.';
+    return { text: `${previous} 아직 삭제 완료가 확인되지 않았습니다. 관리자에게 이전 작업 상태를 확인해 주세요.`, running: false, blocked: true, badgeStatus: overdue ? 'RETURN_ATTENTION' : 'RETURN_WAITING' };
+  }
+  if (['PENDING', 'RUNNING'].includes(job.status) && overdue) return {
+    text: '예정된 반납 처리 시각에서 15분 이상 지났습니다. 실패로 확정된 것은 아니지만, 관리자가 작업 진행과 장비 상태를 확인해야 합니다.',
+    running: false, blocked: true, badgeStatus: 'RETURN_ATTENTION',
+  };
+  if (job.status === 'PENDING') return { text: '반납 작업이 대기 중입니다. 아직 VM과 데이터 삭제가 완료되지 않았습니다.', running: false, badgeStatus: 'RETURN_WAITING' };
+  if (job.status === 'RUNNING') return { text: RUNNING_SUMMARY.RETURN, running: true, badgeStatus: 'RETURN_RUNNING' };
+  return { text: '반납 결과를 확인하고 있습니다. 계약의 반납 완료가 확인될 때까지 기다려 주세요.', running: false };
+}
+
+function currentWorkSummary(rental, now = Date.now()) {
   const text = RENTAL_SUMMARY[rental.status] || '현재 대여 상태를 확인하고 있습니다.';
   if (TERMINAL.includes(rental.status)) return { text, running: false };
+  if (rental.status === 'RETURNING') return returnWorkSummary(rental, now);
   const running = (Array.isArray(rental.jobs) ? rental.jobs : [])
     .filter(job => job.status === 'RUNNING' && (!Number.isSafeInteger(rental.desiredRevision) || job.desiredRevision === rental.desiredRevision))
     .sort((a, b) => b.id - a.id)[0];
-  if(!running && rental.status==='RETURNING') {
-    const jobs=(rental.jobs||[]).filter(job=>job.type==='RETURN'&&(!Number.isSafeInteger(rental.desiredRevision)||job.desiredRevision===rental.desiredRevision));
-    if(jobs.some(job=>job.status==='FAILED'))return {text:'반납 정리 작업이 실패했습니다. 아직 반납 완료가 아닙니다. 장비 연결과 오류를 확인하세요.',running:false,error:true};
-    if(jobs.some(job=>job.status==='PENDING'&&job.reasonCode==='SERVER_OPERATION_PENDING'))return {text:'이전 작업의 결과를 확인하며 반납 복구를 기다리고 있습니다. 장비 연결과 진행 중인 작업을 확인하세요.',running:false,blocked:true};
-  }
   return running ? { text: RUNNING_SUMMARY[running.type] || '현재 작업을 처리하고 있습니다.', running: true }
     : { text, running: false };
 }

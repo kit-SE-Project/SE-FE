@@ -1,6 +1,6 @@
 const CLOSED = ['RETURNED', 'CANCELLED'];
-const LABELS = { RESERVED: '신청 완료', PROVISIONING: 'VM 생성 중', READY: '접속 준비 완료', ACTIVE: '사용 중', RETAINED: '다음 이용 대기', RETURNING: '초기화 중', RETURNED: '반납 완료', CANCELLED: '취소 완료' };
-const STEPS = ['신청 완료', 'VM 생성 중', '접속 정보 전달', '사용 중', '반납 요청', '초기화 중', '반납 완료'];
+const LABELS = { RESERVED: '신청 완료', PROVISIONING: 'VM 생성 중', READY: '접속 준비 완료', ACTIVE: '사용 중', RETAINED: '다음 이용 대기', RETURNING: '반납 처리 중', RETURNED: '반납 완료', CANCELLED: '취소 완료' };
+const STEPS = ['신청 완료', 'VM 생성 중', '접속 정보 전달', '사용 중', '반납 요청', '데이터 정리 중', '반납 완료'];
 const STEP_INDEX = { RESERVED: 0, PROVISIONING: 1, READY: 2, ACTIVE: 3, RETAINED: 3, RETURNING: 5, RETURNED: 6, CANCELLED: 0 };
 function isoDay(date) { return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-'); }
 function seoulDay(now = new Date()) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); }
