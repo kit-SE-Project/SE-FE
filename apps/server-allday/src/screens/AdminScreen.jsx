@@ -66,11 +66,11 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
     if (!target) { setForceError('선택한 대여가 종료되었거나 회수할 수 없습니다. 목록을 다시 확인하세요.'); return; }
     setForceSelection(null); onForce(target);
   };
-  const actions = (s, active) => <View testID={`server-actions-${s.id}`} style={{ width: 248, maxWidth: '100%', minHeight: compactServers ? undefined : 88, alignSelf: 'flex-end' }} className="flex-row flex-wrap content-start justify-end gap-2">
-    <Button className="w-[120px]" icon="bolt" onPress={() => setImmediateServerId(s.id)}>즉시 대여</Button>
-    {active.some(canForceReturn) && <Button className="w-[120px]" variant="secondary" icon="refresh" onPress={() => openForceSelection(s)}>강제 회수</Button>}
-    {active.some(r=>r.status==='RETURNING') && <Button className="w-[120px]" variant="secondary" onPress={()=>setReturningId(active.find(r=>r.status==='RETURNING').id)}>반납 상태</Button>}
-    <Button className="w-[120px]" variant="ghost" icon="tool" onPress={() => onMaintenance(s)}>{s.status === 'MAINTENANCE' ? '점검 해제' : '점검'}</Button>
+  const actions = (s, active) => <View testID={`server-actions-${s.id}`} style={{ width: 280, maxWidth: '100%', minHeight: compactServers ? undefined : 88, alignSelf: 'flex-end' }} className="flex-row flex-wrap content-start justify-end gap-2">
+    <Button className="w-[136px]" icon="bolt" onPress={() => setImmediateServerId(s.id)}>즉시 대여</Button>
+    {active.some(canForceReturn) && <Button className="w-[136px]" variant="secondary" icon="refresh" onPress={() => openForceSelection(s)}>강제 회수</Button>}
+    {active.some(r=>r.status==='RETURNING') && <Button className="w-[136px]" variant="secondary" onPress={()=>setReturningId(active.find(r=>r.status==='RETURNING').id)}>반납 상태</Button>}
+    <Button className="w-[136px]" variant="ghost" icon="tool" onPress={() => onMaintenance(s)}>{s.status === 'MAINTENANCE' ? '점검 해제' : '점검'}</Button>
   </View>;
   const selectButton = s => selection.mode ? <Pressable accessibilityRole="radio" accessibilityLabel={`${s.name} ${selection.mode === 'edit' ? '수정' : '삭제'} 대상으로 선택`} accessibilityState={{ checked: selectedId === s.id }} onPress={() => select(s)} className="min-h-[44px] flex-row items-center gap-2">
     <View className={`h-5 w-5 items-center justify-center rounded-full border ${selectedId === s.id ? 'border-brand bg-brand' : 'border-slate-300 bg-white'}`}>{selectedId === s.id && <Icon name="tick" size={13} color="#fff" />}</View>
@@ -97,7 +97,7 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
         {status}
         <Text className="text-xs font-medium text-muted">{category}</Text><Text className="text-sm leading-6 text-muted">{spec}</Text>{actions(s, active)}
       </View> : <View className={`flex-row items-center border-t border-line p-4 ${selectedId === s.id ? 'bg-blue-50' : ''}`}>
-        <Cell flex={2.2}><View className="flex-row items-center gap-1">{expandButton(s)}<View className="min-w-0 flex-1">{selectButton(s)}</View></View></Cell><Cell flex={1.1}>{category}</Cell><Cell flex={3.3}>{spec}</Cell><Cell flex={1.8}>{status}</Cell><Cell width={248}>{actions(s, active)}</Cell>
+        <Cell flex={2.2}><View className="flex-row items-center gap-1">{expandButton(s)}<View className="min-w-0 flex-1">{selectButton(s)}</View></View></Cell><Cell flex={1.1}>{category}</Cell><Cell flex={3.3}>{spec}</Cell><Cell flex={1.8}>{status}</Cell><Cell width={280}>{actions(s, active)}</Cell>
       </View>}
       {expanded === s.id && historyPanel(s)}
     </View>;
@@ -115,7 +115,7 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
       <Text accessibilityLiveRegion="polite" className="flex-1 text-sm text-muted">{selection.mode ? selected ? `선택한 서버: ${selected.name}` : `${selection.mode === 'edit' ? '수정' : '삭제'}할 서버 선택` : `전체 ${servers.length}대`}</Text>
       <View className="flex-row flex-wrap gap-2"><Button variant={selection.mode === 'edit' ? 'primary' : 'secondary'} icon="pencil" disabled={!servers.length} onPress={()=>dispatchSelection({type:'begin',mode:'edit'})}>수정</Button><Button variant={selection.mode === 'delete' ? 'danger' : 'secondary'} icon="trash" disabled={!servers.length} onPress={()=>dispatchSelection({type:'begin',mode:'delete'})}>삭제</Button>{selection.mode && <Button variant="ghost" icon="close" onPress={resetSelection}>선택 취소</Button>}</View>
     </View>
-    <View testID="server-status-panel" className="w-full min-w-0"><Panel>{!compactServers && <View className="flex-row bg-canvas p-4">{[['서버', 2.2], ['카테고리', 1.1], ['사양', 3.3], ['이용 · 예약 상태', 1.8]].map(([label, flex]) => <Cell key={label} flex={flex} heading>{label}</Cell>)}<Cell width={248} heading>관리</Cell></View>}{rows}{!servers.length && <Text className="p-8 text-center text-sm text-muted">등록된 서버가 없습니다. 서버 추가 버튼으로 등록하세요.</Text>}</Panel></View>
+    <View testID="server-status-panel" className="w-full min-w-0"><Panel>{!compactServers && <View className="flex-row bg-canvas p-4">{[['서버', 2.2], ['카테고리', 1.1], ['사양', 3.3], ['이용 · 예약 상태', 1.8]].map(([label, flex]) => <Cell key={label} flex={flex} heading>{label}</Cell>)}<Cell width={280} heading>관리</Cell></View>}{rows}{!servers.length && <Text className="p-8 text-center text-sm text-muted">등록된 서버가 없습니다. 서버 추가 버튼으로 등록하세요.</Text>}</Panel></View>
     <Heading className="mt-8 mb-4">대여 기록</Heading><Panel><ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}><View style={{ minWidth: mobile ? 850 : 1120, flexGrow: 1 }}><View className="flex-row bg-canvas p-4">{['서버', '사용 기간', 'GPU', '진행 단계', '용도'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>{rentals.map(r => <View key={r.id} className="flex-row items-center border-t border-line p-4"><Cell>{r.serverName}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{r.gpuSnapshot || servers.find(s => s.id === r.serverId)?.gpu || '-'}</Cell><Cell><Badge status={r.status} /></Cell><Cell>{r.purpose}</Cell></View>)}{!rentals.length && <Text className="p-6 text-sm text-muted">대여 기록이 없습니다.</Text>}</View></ScrollView></Panel>
     <AdminSystemLogs api={api} />
     {managingCategories && <CategoryManager api={api} categories={categories} onChanged={onCategoriesChanged} onClose={() => setManagingCategories(false)} />}
