@@ -107,11 +107,11 @@ export default function ReservationDialog({ server, api, onClose, onSubmit }) {
                     className={`absolute bottom-0 top-0 ${inRange ? rangeColor : 'bg-slate-100'} ${roundLeft ? 'rounded-l-full' : ''} ${roundRight ? 'rounded-r-full' : ''}`}
                     style={{ left: isStart ? '50%' : 0, right: isEnd ? '50%' : 0 }}
                   />}
-                  <View className={`h-8 w-8 items-center justify-center rounded-full ${bookedLongTerm ? 'bg-purple-600' : endpoint ? endpointColor : ''}`}>
-                    <Text className={`text-sm ${bookedLongTerm || endpoint ? 'text-white' : disabled ? 'text-slate-300' : 'text-ink'}`}>{cell.day}</Text>
+                  <View className={`h-8 w-8 items-center justify-center rounded-full ${endpoint ? endpointColor : ''}`}>
+                    <Text className={`text-sm ${endpoint ? 'text-white' : disabled ? 'text-slate-300' : 'text-ink'}`}>{cell.day}</Text>
                   </View>
                 </View>
-                <View className="h-1 flex-row gap-1">{cell.current && !longTerm && morning && <View className="h-1 w-1 rounded-full bg-blue-500" />}{cell.current && !longTerm && afternoon && <View className="h-1 w-1 rounded-full bg-red-500" />}</View>
+                <View className="h-1 flex-row gap-1">{cell.current && longTerm && <View className="h-1 w-1 rounded-full bg-purple-600" />}{cell.current && !longTerm && morning && <View className="h-1 w-1 rounded-full bg-blue-500" />}{cell.current && !longTerm && afternoon && <View className="h-1 w-1 rounded-full bg-red-500" />}</View>
               </Pressable>;
             })}</View></View>;
         })}
