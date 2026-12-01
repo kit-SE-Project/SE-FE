@@ -27,13 +27,14 @@ export default function RentalProgress({ rental, api, onDetail }) {
   }, [api, rental.id, rental.status, rental.desiredRevision, retry]);
   const current = detail && !(Number.isSafeInteger(rental.version) && rental.version > detail.version) ? detail : rental;
   const summary = currentWorkSummary(current);
+  const returnJob = (current.jobs || []).find(job => job.type === 'RETURN' && (!Number.isSafeInteger(current.desiredRevision) || job.desiredRevision === current.desiredRevision) && ['RUNNING', 'SUCCEEDED'].includes(job.status));
   return <View testID="rental-progress" className="gap-4">
     <View className="flex-row flex-wrap items-center justify-between gap-3">
-      <View className="flex-row items-center gap-2"><Text className="text-sm font-semibold text-ink">대여 상태</Text><Badge status={current.status} /></View>
+      <View className="flex-row flex-wrap items-center gap-2"><Text className="text-sm font-semibold text-ink">대여 상태</Text><Badge status={summary.badgeStatus || current.status} /></View>
       {loading && <ActivityIndicator accessibilityLabel="대여 상태 확인 중" size="small" color="#2563eb" />}
     </View>
     {error ? <View accessibilityRole="alert" className="gap-2 border-l-2 border-red-500 pl-3"><Text className="text-sm leading-6 text-red-700">상태 갱신 실패 · {error}</Text><Button variant="secondary" icon="refresh" onPress={() => setRetry(value => value + 1)}>다시 조회</Button></View> : null}
-    <Timeline rental={current} />
+    <Timeline rental={current} steps={current.status === 'RETURNING' ? ['반납 요청', '정리 작업', '반납 완료'] : undefined} currentStep={current.status === 'RETURNING' ? returnJob ? 1 : 0 : undefined} />
     <View testID="rental-current-summary" className="flex-row items-start gap-2 border-t border-line pt-3">
       {summary.running && <ActivityIndicator size="small" color="#2563eb" />}
       <Text accessibilityLiveRegion="polite" className={`flex-1 text-sm leading-6 ${summary.error?'text-red-700':summary.blocked?'text-amber-700':'text-muted'}`}>{summary.text}</Text>

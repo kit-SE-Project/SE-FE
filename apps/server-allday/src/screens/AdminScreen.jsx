@@ -9,12 +9,14 @@ import AdminImmediateRental from '../components/AdminImmediateRental';
 import RentalProgress from '../components/RentalProgress';
 const { CLOSED, rentalTimeLabel } = require('../domain.cjs');
 const { EMPTY_SELECTION, serverSelection, rentalMemberLabel, canForceReturn, serverOpenRentals, forceReturnTarget } = require('../admin-view.cjs');
+const { reservationState, serverUsageState } = require('../server-presentation.cjs');
 
-function Cell({ children, flex = 1, heading = false }) { return <View style={{ flex }} className="pr-3">{typeof children === 'string' ? <Text className={heading ? 'text-xs text-muted' : 'text-sm text-muted'}>{children}</Text> : children}</View>; }
+function Cell({ children, flex = 1, width, heading = false }) { return <View style={{ ...(width ? { width, flexShrink: 0 } : { flex }), minWidth: 0 }} className={width ? '' : 'pr-3'}>{typeof children === 'string' ? <Text style={Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : undefined} className={heading ? 'text-xs text-muted' : 'text-sm text-muted'}>{children}</Text> : children}</View>; }
 
 export default function AdminScreen({ servers, rentals, categories, api, onCategoriesChanged, onMaintenance, onForce, onSaveServer, onDeleteServer, onDetail, onRefresh }) {
   const { width } = useWindowDimensions();
   const mobile = width < 750;
+  const compactServers = width < 1100;
   const [selection, dispatchSelection] = useReducer(serverSelection, EMPTY_SELECTION);
   const selectedId = selection.serverId;
   const [expanded, setExpanded] = useState(null);
@@ -64,11 +66,11 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
     if (!target) { setForceError('선택한 대여가 종료되었거나 회수할 수 없습니다. 목록을 다시 확인하세요.'); return; }
     setForceSelection(null); onForce(target);
   };
-  const actions = (s, active) => <View className="flex-row flex-wrap justify-end gap-2">
-    <Button icon="bolt" onPress={() => setImmediateServerId(s.id)}>즉시 대여</Button>
-    {active.some(canForceReturn) && <Button variant="secondary" icon="refresh" onPress={() => openForceSelection(s)}>강제 회수</Button>}
-    {active.some(r=>r.status==='RETURNING') && <Button variant="secondary" onPress={()=>setReturningId(active.find(r=>r.status==='RETURNING').id)}>반납 상태</Button>}
-    <Button variant="ghost" icon="tool" onPress={() => onMaintenance(s)}>{s.status === 'MAINTENANCE' ? '점검 해제' : '점검'}</Button>
+  const actions = (s, active) => <View testID={`server-actions-${s.id}`} style={{ width: 248, maxWidth: '100%', minHeight: compactServers ? undefined : 88, alignSelf: 'flex-end' }} className="flex-row flex-wrap content-start justify-end gap-2">
+    <Button className="w-[120px]" icon="bolt" onPress={() => setImmediateServerId(s.id)}>즉시 대여</Button>
+    {active.some(canForceReturn) && <Button className="w-[120px]" variant="secondary" icon="refresh" onPress={() => openForceSelection(s)}>강제 회수</Button>}
+    {active.some(r=>r.status==='RETURNING') && <Button className="w-[120px]" variant="secondary" onPress={()=>setReturningId(active.find(r=>r.status==='RETURNING').id)}>반납 상태</Button>}
+    <Button className="w-[120px]" variant="ghost" icon="tool" onPress={() => onMaintenance(s)}>{s.status === 'MAINTENANCE' ? '점검 해제' : '점검'}</Button>
   </View>;
   const selectButton = s => selection.mode ? <Pressable accessibilityRole="radio" accessibilityLabel={`${s.name} ${selection.mode === 'edit' ? '수정' : '삭제'} 대상으로 선택`} accessibilityState={{ checked: selectedId === s.id }} onPress={() => select(s)} className="min-h-[44px] flex-row items-center gap-2">
     <View className={`h-5 w-5 items-center justify-center rounded-full border ${selectedId === s.id ? 'border-brand bg-brand' : 'border-slate-300 bg-white'}`}>{selectedId === s.id && <Icon name="tick" size={13} color="#fff" />}</View>
@@ -78,20 +80,24 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
   const historyPanel = s => {
     const history = rentals.filter(r => r.serverId === s.id);
     return <View className="border-t border-line bg-canvas p-4"><Panel>
-      {!mobile && <View className="flex-row bg-canvas p-3">{['대여자', '용도', '대여 기간', '시간대', '상태'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>}
-      {history.length ? history.map(r => mobile ? <View key={r.id} className="gap-2 border-t border-line p-3"><View className="flex-row justify-between gap-3"><Text className="flex-1 text-sm text-ink">{r.purpose}</Text><Badge status={r.status} /></View><Text className="text-xs text-muted">{rentalMemberLabel(r)} · {r.from} ~ {r.to}</Text><Text className="text-xs text-muted">{rentalTimeLabel(r)}</Text></View> : <View key={r.id} className="flex-row items-center border-t border-line p-3"><Cell>{rentalMemberLabel(r)}</Cell><Cell>{r.purpose}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{rentalTimeLabel(r)}</Cell><Cell><Badge status={r.status} /></Cell></View>) : <Text className="p-6 text-center text-sm text-muted">대여 이력이 없습니다.</Text>}
+      {!compactServers && <View className="flex-row bg-canvas p-3">{['대여자', '용도', '대여 기간', '시간대', '상태'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>}
+      {history.length ? history.map(r => compactServers ? <View key={r.id} className="gap-2 border-t border-line p-3"><View className="flex-row justify-between gap-3"><Text className="flex-1 text-sm text-ink">{r.purpose}</Text><Badge status={r.status} /></View><Text className="text-xs text-muted">{rentalMemberLabel(r)} · {r.from} ~ {r.to}</Text><Text className="text-xs text-muted">{rentalTimeLabel(r)}</Text></View> : <View key={r.id} className="flex-row items-center border-t border-line p-3"><Cell>{rentalMemberLabel(r)}</Cell><Cell>{r.purpose}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{rentalTimeLabel(r)}</Cell><Cell><Badge status={r.status} /></Cell></View>) : <Text className="p-6 text-center text-sm text-muted">대여 이력이 없습니다.</Text>}
     </Panel></View>;
   };
   const rows = servers.map(s => {
     const active = serverOpenRentals(rentals, s.id);
     const category = categories.find(c => c.id === s.categoryId)?.name || s.category || '-';
     const spec = `${s.cpu} · ${s.ram} · ${s.gpu}`;
-    return <View key={s.id}>
-      {mobile ? <View className={`gap-3 border-t border-line p-4 ${selectedId === s.id ? 'border-l-4 border-l-brand bg-blue-50' : ''}`}>
-        <View className="flex-row items-center gap-3"><View className="flex-1">{selectButton(s)}</View><Badge status={active.length ? 'RENTED' : s.status} />{expandButton(s)}</View>
+    const booking = reservationState(s);
+    const usage = serverUsageState(s, active);
+    const status = <View className="gap-2"><Badge status={usage} />{!booking.allowed && usage !== booking.badgeStatus && <Badge status={booking.badgeStatus} />}{!!booking.reason && <Text className="text-xs leading-5 text-amber-700">{booking.reason}</Text>}</View>;
+    return <View key={s.id} testID={`server-status-row-${s.id}`}>
+      {compactServers ? <View className={`gap-3 border-t border-line p-4 ${selectedId === s.id ? 'border-l-4 border-l-brand bg-blue-50' : ''}`}>
+        <View className="flex-row items-start gap-3"><View className="min-w-0 flex-1">{selectButton(s)}</View>{expandButton(s)}</View>
+        {status}
         <Text className="text-xs font-medium text-muted">{category}</Text><Text className="text-sm leading-6 text-muted">{spec}</Text>{actions(s, active)}
       </View> : <View className={`flex-row items-center border-t border-line p-4 ${selectedId === s.id ? 'bg-blue-50' : ''}`}>
-        <Cell flex={2.2}><View className="flex-row items-center gap-1">{expandButton(s)}<View className="flex-1">{selectButton(s)}</View></View></Cell><Cell flex={1.1}>{category}</Cell><Cell flex={3.3}>{spec}</Cell><Cell flex={1}><Badge status={active.length ? 'RENTED' : s.status} /></Cell><Cell flex={2}>{actions(s, active)}</Cell>
+        <Cell flex={2.2}><View className="flex-row items-center gap-1">{expandButton(s)}<View className="min-w-0 flex-1">{selectButton(s)}</View></View></Cell><Cell flex={1.1}>{category}</Cell><Cell flex={3.3}>{spec}</Cell><Cell flex={1.8}>{status}</Cell><Cell width={248}>{actions(s, active)}</Cell>
       </View>}
       {expanded === s.id && historyPanel(s)}
     </View>;
@@ -109,12 +115,12 @@ export default function AdminScreen({ servers, rentals, categories, api, onCateg
       <Text accessibilityLiveRegion="polite" className="flex-1 text-sm text-muted">{selection.mode ? selected ? `선택한 서버: ${selected.name}` : `${selection.mode === 'edit' ? '수정' : '삭제'}할 서버 선택` : `전체 ${servers.length}대`}</Text>
       <View className="flex-row flex-wrap gap-2"><Button variant={selection.mode === 'edit' ? 'primary' : 'secondary'} icon="pencil" disabled={!servers.length} onPress={()=>dispatchSelection({type:'begin',mode:'edit'})}>수정</Button><Button variant={selection.mode === 'delete' ? 'danger' : 'secondary'} icon="trash" disabled={!servers.length} onPress={()=>dispatchSelection({type:'begin',mode:'delete'})}>삭제</Button>{selection.mode && <Button variant="ghost" icon="close" onPress={resetSelection}>선택 취소</Button>}</View>
     </View>
-    <Panel>{mobile ? rows : <ScrollView horizontal><View style={{ minWidth: 1118 }}><View className="flex-row bg-canvas p-4">{[['서버', 2.2], ['카테고리', 1.1], ['사양', 3.3], ['상태', 1], ['관리', 2]].map(([label, flex]) => <Cell key={label} flex={flex} heading>{label}</Cell>)}</View>{rows}</View></ScrollView>}{!servers.length && <Text className="p-8 text-center text-sm text-muted">등록된 서버가 없습니다. 서버 추가 버튼으로 등록하세요.</Text>}</Panel>
-    <Heading className="mt-8 mb-4">대여 기록</Heading><Panel><ScrollView horizontal><View style={{ minWidth: mobile ? 850 : 1120 }}><View className="flex-row bg-canvas p-4">{['서버', '사용 기간', 'GPU', '진행 단계', '용도'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>{rentals.map(r => <View key={r.id} className="flex-row items-center border-t border-line p-4"><Cell>{r.serverName}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{r.gpuSnapshot || servers.find(s => s.id === r.serverId)?.gpu || '-'}</Cell><Cell><Badge status={r.status} /></Cell><Cell>{r.purpose}</Cell></View>)}{!rentals.length && <Text className="p-6 text-sm text-muted">대여 기록이 없습니다.</Text>}</View></ScrollView></Panel>
+    <View testID="server-status-panel" className="w-full min-w-0"><Panel>{!compactServers && <View className="flex-row bg-canvas p-4">{[['서버', 2.2], ['카테고리', 1.1], ['사양', 3.3], ['이용 · 예약 상태', 1.8]].map(([label, flex]) => <Cell key={label} flex={flex} heading>{label}</Cell>)}<Cell width={248} heading>관리</Cell></View>}{rows}{!servers.length && <Text className="p-8 text-center text-sm text-muted">등록된 서버가 없습니다. 서버 추가 버튼으로 등록하세요.</Text>}</Panel></View>
+    <Heading className="mt-8 mb-4">대여 기록</Heading><Panel><ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}><View style={{ minWidth: mobile ? 850 : 1120, flexGrow: 1 }}><View className="flex-row bg-canvas p-4">{['서버', '사용 기간', 'GPU', '진행 단계', '용도'].map(label => <Cell heading key={label}>{label}</Cell>)}</View>{rentals.map(r => <View key={r.id} className="flex-row items-center border-t border-line p-4"><Cell>{r.serverName}</Cell><Cell>{`${r.from} ~ ${r.to}`}</Cell><Cell>{r.gpuSnapshot || servers.find(s => s.id === r.serverId)?.gpu || '-'}</Cell><Cell><Badge status={r.status} /></Cell><Cell>{r.purpose}</Cell></View>)}{!rentals.length && <Text className="p-6 text-sm text-muted">대여 기록이 없습니다.</Text>}</View></ScrollView></Panel>
     <AdminSystemLogs api={api} />
     {managingCategories && <CategoryManager api={api} categories={categories} onChanged={onCategoriesChanged} onClose={() => setManagingCategories(false)} />}
-    {returningId!==null && <Dialog title="반납 복구 상태" description={`대여 #${returningId}`} onClose={()=>setReturningId(null)}>
-      <Notice>장비 연결과 이전 작업 상태를 확인하며 정리를 진행합니다. 실제 정리 검증을 통과해야 반납 완료가 됩니다. 장비가 꺼져 있으면 연결 복구가 필요합니다.</Notice>
+    {returningId!==null && <Dialog title="반납 처리 상태" description={`대여 #${returningId}`} onClose={()=>setReturningId(null)}>
+      <Notice>아래에서 반납 작업이 대기 중인지, 실제로 진행 중인지 확인할 수 있습니다. VM과 남은 항목의 삭제가 확인되어야 반납 완료가 됩니다.</Notice>
       <View className="mt-4"><RentalProgress rental={rentals.find(r=>r.id===returningId)||{id:returningId,status:'RETURNING'}} api={api} onDetail={onDetail}/></View>
       <View className="mt-5 items-end"><Button variant="secondary" onPress={()=>setReturningId(null)}>닫기</Button></View>
     </Dialog>}

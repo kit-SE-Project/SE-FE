@@ -4,6 +4,7 @@ import { Icon, Button, Panel, Heading, Badge, Notice, Dialog } from '../componen
 import NoticeAccordion from '../components/NoticeAccordion';
 import notices from '../content/notices.json';
 const { CLOSED } = require('../domain.cjs');
+const { reservationState } = require('../server-presentation.cjs');
 
 function Stats({ servers, rentals }) {
   return <View className="mb-8 flex-row flex-wrap gap-4">{[
@@ -53,10 +54,13 @@ export default function RentScreen({ servers, categories, rentals, selectedCateg
     </View>
     {category && <Dialog title="서버 목록" description={`${category.name} · 전체 ${list.length}대 · 대여 가능 ${list.filter(server => server.reservationAllowed).length}대`} onClose={() => setCategory(null)}>
       <View className="gap-3">
-        {list.map(server => <Panel key={server.id} className="p-4 sm:p-5">
+        {list.map(server => {
+          const booking = reservationState(server);
+          const disabledReason = !rentalEligible ? '현재 계정은 서버 대여 자격이 없습니다.' : booking.reason;
+          return <Panel key={server.id} className="p-4 sm:p-5">
           <View className="mb-4 flex-row items-start justify-between gap-3">
             <Text accessibilityRole="header" className="min-w-0 flex-1 text-base font-semibold text-ink" style={wrapText}>{server.name}</Text>
-            <Badge status={server.status} />
+            <Badge status={booking.badgeStatus} />
           </View>
           <View className="gap-2">
             {[['CPU', server.cpu], ['RAM', server.ram], ['GPU', server.gpu]].map(([label, value]) => <View key={label} className="flex-row items-start gap-2">
@@ -64,10 +68,12 @@ export default function RentScreen({ servers, categories, rentals, selectedCateg
               <Text className="min-w-0 flex-1 text-sm leading-5 text-ink" style={wrapText}>{value || '-'}</Text>
             </View>)}
           </View>
-          <View className="mt-4 items-end">
-            <Button disabled={!server.reservationAllowed || !rentalEligible} onPress={() => onRent(server)}>대여하기</Button>
+          <View className="mt-4 gap-3">
+            {!!disabledReason && <Text accessibilityLiveRegion="polite" className="text-sm leading-6 text-amber-700">{disabledReason}</Text>}
+            <View className="items-end"><Button disabled={!booking.allowed || !rentalEligible} onPress={() => onRent(server)}>대여하기</Button></View>
           </View>
-        </Panel>)}
+        </Panel>;
+        })}
         {!list.length && <Panel className="p-8"><Text className="text-center text-muted">등록된 서버가 없습니다.</Text></Panel>}
       </View>
     </Dialog>}
