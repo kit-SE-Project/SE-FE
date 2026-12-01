@@ -94,6 +94,13 @@ test('fresh visits show SSO login and start it with a full navigation', () => ru
   const login = view.component('./src/screens/LoginScreen'); assert.match(login.props.initialNotice, /만료/);
   login.props.onSso(); assert.deepEqual(view.redirects, ['/api/v1/sso/start']);
 }));
+
+test('the signed-out logo returns to the board root without starting SSO or logging out', () => run({ signedOut: true }, async view => {
+  const login = view.component('./src/screens/LoginScreen');
+  login.props.onBoardHome();
+  assert.deepEqual(view.redirects, ['/']);
+  assert.equal(view.header(), undefined);
+}));
 test('503 retains the user and reports the authentication error', () => run({ unavailable: true }, async view => {
   await view.poll(); assert.equal(view.header().props.actor.memberId, 83); assert.deepEqual(view.redirects, []); assert.match(view.text(), /인증 서비스 오류/);
 }));

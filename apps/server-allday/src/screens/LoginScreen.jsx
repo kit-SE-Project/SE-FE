@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Button, Notice } from '../components/ui';
 import BackendAccessFields from '../components/BackendAccessFields';
 import BrandLogo from '../components/BrandLogo';
 import { validateLogin } from '../api';
 
-export default function LoginScreen({ onLogin, onSso, apiUrl, initialNotice = '' }) {
+export default function LoginScreen({ onLogin, onSso, onBoardHome, apiUrl, initialNotice = '' }) {
   const { height } = useWindowDimensions();
   const [access, setAccess] = useState({ url: apiUrl, username: '', password: '' });
   const [failure, setFailure] = useState('');
@@ -23,7 +23,7 @@ export default function LoginScreen({ onLogin, onSso, apiUrl, initialNotice = ''
   };
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingVertical: height < 700 ? 28 : 48 }}>
     <View className="mx-auto w-full max-w-[420px]">
-      <View className="mb-7 items-center gap-3"><BrandLogo size={56} /><Text className="text-sm text-muted">Software Engineering</Text></View>
+      <View className="mb-7 items-center gap-3">{onBoardHome ? <Pressable accessibilityRole="button" accessibilityLabel="SE 게시판 홈" onPress={onBoardHome}><BrandLogo size={56} /></Pressable> : <BrandLogo size={56} />}<Text className="text-sm text-muted">Software Engineering</Text></View>
       <View className="rounded-2xl border border-line bg-white p-6 sm:p-8">
         <Text accessibilityRole="header" className="text-[28px] font-bold text-ink">로그인</Text>
         <Text className="mt-2 mb-7 text-sm leading-6 text-muted">{onSso ? 'SE 게시판 계정으로 서버 대여 서비스를 이용하세요.' : '아이디와 비밀번호로 서버 대여 서비스를 이용하세요.'}</Text>
